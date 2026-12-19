@@ -16,8 +16,8 @@
 准备好 Google Chrome、[uv](https://docs.astral.sh/uv/) 和 Git。启动脚本会用 uv 创建 Python 3.12 环境并安装依赖，首次运行需联网。
 
 ```sh
-git clone https://github.com/Je1ghtxyuN/seu-classroom-transcript-mac.git
-cd seu-classroom-transcript-mac
+git clone https://github.com/Je1ghtxyuN/seu-classroom-transcript-exporter-mac.git
+cd seu-classroom-transcript-exporter-mac
 open .
 ```
 
