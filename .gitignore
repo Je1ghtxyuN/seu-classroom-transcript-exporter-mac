@@ -1,0 +1,5 @@
+.venv/
+.model/
+__pycache__/
+导出结果/
+.DS_Store
