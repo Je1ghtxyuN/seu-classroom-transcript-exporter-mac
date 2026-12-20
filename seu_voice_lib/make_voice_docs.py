@@ -232,7 +232,7 @@ def save_week_doc(
         if rows:
             body_parts.append(docx_table(rows))
 
-        heading = {"faster-whisper": "本地语音转写", "dashscope": "百炼语音转写"}.get(
+        heading = {"mlx-whisper": "本地语音转写（MLX）", "faster-whisper": "本地语音转写", "dashscope": "百炼语音转写"}.get(
             session.get("captionSource"), "语音原话",
         )
         body_parts.append(docx_paragraph(heading, bold=True, size=24, before=160, after=80))

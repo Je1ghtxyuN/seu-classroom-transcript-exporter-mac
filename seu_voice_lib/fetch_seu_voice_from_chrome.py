@@ -1,9 +1,11 @@
 from __future__ import annotations
+
 import re
 import urllib.parse
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Protocol
+
 BASE_URL = "https://cvs.seu.edu.cn/jy-application-resourcemanage"
 COURSE_PAGE_URL = "https://cvs.seu.edu.cn/jy-application-resourcemanage-ui/#/play-center"
 TIME_KEYS = {
@@ -19,10 +21,15 @@ TIME_KEYS = {
 }
 
 
+class SeuApi(Protocol):
+    def request(self, path: str, params: dict | None = None, method: str = "GET") -> Any: ...
+
+
 class ApiError(RuntimeError):
-    def __init__(self, message: str, status: int | None = None) -> None:
+    def __init__(self, message: str, status: int | None = None, *, kind: str | None = None) -> None:
         super().__init__(message)
         self.status = status
+        self.kind = kind or (f"接口错误 {status}" if isinstance(status, int) else "请求失败")
 
 
 @dataclass(frozen=True)
@@ -108,19 +115,21 @@ def normalize_segments(segments: Any, course_id: str) -> list[dict[str, Any]]:
     normalized: list[dict[str, Any]] = []
     for segment in segments:
         if isinstance(segment, dict):
-            text = clean(
+            text = (
                 segment.get("res")
                 or segment.get("zh")
+                or segment.get("en")
                 or segment.get("text")
                 or segment.get("content")
                 or segment.get("caption")
             )
-            if text:
+            if isinstance(text, str) and clean(text):
+                text = clean(text)
                 item = dict(segment)
                 item["courseId"] = item.get("courseId") or course_id
                 item["res"] = text
                 normalized.append(item)
-        else:
+        elif isinstance(segment, str):
             text = clean(segment)
             if text:
                 normalized.append({"courseId": course_id, "res": text})
@@ -195,79 +204,3 @@ def fetch_replay_urls(api: SeuApi, course_id: str) -> list[str]:
         rank = audio_priority.get(str(view.get("viewNum")), 2)
         urls[url] = min(urls.get(url, rank), rank)
     return sorted(urls, key=urls.__getitem__)
-
-
-def fetch_caption_segments(api: SeuApi, course_id: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
-    try:
-        caption_payload = api.request(f"/v1/course/ai/translate/{urllib.parse.quote(course_id)}")
-        caption_data = data_part(caption_payload)
-    except ApiError:
-        caption_data = {}
-
-    if isinstance(caption_data, list):
-        raw_source = caption_data
-        merged_source: list[Any] = []
-        source = "caption-list"
-    elif isinstance(caption_data, dict):
-        raw_source = (
-            caption_data.get("beforeAssemblyList")
-            or caption_data.get("rawSegments")
-            or caption_data.get("list")
-            or caption_data.get("records")
-            or caption_data.get("afterAssemblyList")
-            or []
-        )
-        merged_source = caption_data.get("afterAssemblyList") or []
-        source = "caption-translate"
-    else:
-        raw_source = []
-        merged_source = []
-        source = ""
-
-    raw_segments = normalize_segments(raw_source, course_id)
-    merged_segments = normalize_segments(merged_source, course_id)
-    if raw_segments:
-        return raw_segments, merged_segments, source
-
-    try:
-        subtitle_payload = api.request("/v1/course_vod_subtitle_with_keyword", params={"courseId": course_id})
-        subtitle_data = data_part(subtitle_payload)
-        if isinstance(subtitle_data, dict):
-            raw_segments = normalize_segments(subtitle_data.get("courseTransferEsDtoList") or [], course_id)
-        elif isinstance(subtitle_data, list):
-            raw_segments = normalize_segments(subtitle_data, course_id)
-        if raw_segments:
-            return raw_segments, [], "subtitle-search"
-    except ApiError:
-        pass
-
-    try:
-        original_payload = api.request("/v1/course_vod_subtitle", params={"courseId": course_id})
-        original_segments = normalize_segments(data_part(original_payload), course_id)
-        if original_segments:
-            return original_segments, [], "subtitle-original"
-    except ApiError:
-        pass
-
-    try:
-        aftertime_payload = api.request(f"/v1/aftertime/captions/{urllib.parse.quote(course_id)}", method="POST")
-        aftertime_data = data_part(aftertime_payload)
-        if isinstance(aftertime_data, dict):
-            raw_segments = normalize_segments(
-                aftertime_data.get("courseTransferEsDtoList")
-                or aftertime_data.get("captionList")
-                or aftertime_data.get("captions")
-                or aftertime_data.get("list")
-                or [],
-                course_id,
-            )
-        elif isinstance(aftertime_data, list):
-            raw_segments = normalize_segments(aftertime_data, course_id)
-        if raw_segments:
-            return raw_segments, [], "aftertime"
-    except ApiError:
-        pass
-
-    return [], [], "none"
-
-

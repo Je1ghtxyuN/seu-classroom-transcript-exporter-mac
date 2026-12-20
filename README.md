@@ -9,7 +9,9 @@
 - 使用 Finder 可双击的 `.command` 脚本和独立 Chrome 配置，自动识别播放页中的课程请求。
 - 专用浏览器和导出请求尝试直连校园网，保留系统代理设置。
 - 使用 OpenCC 转换简体中文。除按周生成 Word 和保存 JSON 外，另生成整门课的 Markdown 文稿。
-- 可选用 faster-whisper 在本机补转写没有平台字幕的回放。当前仅提供本地识别。
+- 检查每节课的字幕量和可用时间戳。结果为空或明显偏短时，继续尝试其他平台字幕接口。
+- 在 Apple Silicon 上使用 [MLX Whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper) 和 [large-v3-turbo](https://huggingface.co/mlx-community/whisper-large-v3-turbo) 本地补转写，Metal GPU 批量识别，分段检测中英文。可选 faster-whisper small 作为 CPU 备用。
+- 生成《字幕诊断.md》，区分空响应、解析异常、接口错误、字幕过短及本地补转写结果。
 
 ## 首次使用
 
@@ -21,15 +23,23 @@ cd seu-classroom-transcript-exporter-mac
 open .
 ```
 
-1. 双击 **一键导出.command** 获取已有字幕。若还需要补转写，先联网双击 **准备模型.command**，下载并校验约 484 MB 的 Whisper small 模型，再双击 **导出并补转写.command**。
+1. 只读平台字幕时，双击 **一键导出.command**。需要补转写时，先联网双击 **准备模型.command**，再双击 **导出并补转写.command**。Apple Silicon 首次准备会下载约 1.61 GB 模型和运行依赖。从旧版升级时也请运行一次准备脚本。
 2. 在脚本打开的 Chrome 中登录云课堂，进入目标课程的任意一节点播。保留终端与专用窗口。
 3. 等待 Finder 打开 `导出结果` 文件夹。缺少字幕且没有可用音轨的课次无法自动补齐。
+
+双击 **检查已有字幕.command** 可在依赖已安装时离线检查旧导出。它仅更新诊断报告。
 
 仅处理自己有权访问和保存的课程。登录资料、模型和导出内容不随源码分发。更多操作见[使用说明](使用说明.md)。
 
 ## 验证范围
 
-在 Apple Silicon Mac 上使用模拟课程测试了 Chrome 请求识别、字幕导出及续跑，并用合成中文语音测试了离线转写。尚未验证真实云课堂登录和点播接口。
+模拟测试覆盖 Chrome 请求识别、备用接口、诊断、断点续跑和原字幕保留。音频测试使用 macOS 合成的中英文片段，无需校园账号。真实录音的口音、噪声、短句和句内语言切换会影响识别效果。近期的校内回放地址和权限需在登录后验证。
+
+```sh
+.venv/bin/python -m unittest test_recovery
+.venv/bin/python test_mac.py
+.venv/bin/python test_audio.py mlx
+```
 
 ## 致谢与许可
 

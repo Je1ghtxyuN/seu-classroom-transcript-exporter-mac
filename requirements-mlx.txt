@@ -1,0 +1,4 @@
+-r requirements.txt
+mlx==0.33.0
+mlx-metal==0.33.0
+mlx-whisper==0.4.3
